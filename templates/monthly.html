@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Monthly Report - Mercadona Ticket Analyzer{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h1><i class="fas fa-calendar-alt me-2"></i>Monthly Report</h1>
+            <div class="btn-group">
+                <a href="?year={{ year - 1 }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-chevron-left me-1"></i>{{ year - 1 }}
+                </a>
+                <span class="btn btn-primary">{{ year }}</span>
+                <a href="?year={{ year + 1 }}" class="btn btn-outline-secondary">
+                    {{ year + 1 }}<i class="fas fa-chevron-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar me-2"></i>Monthly Spending Overview</h5>
+            </div>
+            <div class="card-body">
+                {% if monthly_totals %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Month</th>
+                                <th class="text-end">Tickets</th>
+                                <th class="text-end">Total Spent</th>
+                                <th class="text-end">Avg per Ticket</th>
+                                <th class="text-end">Daily Avg</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for month in monthly_totals %}
+                            <tr>
+                                <td>
+                                    <strong>{{ month.month }}</strong>
+                                </td>
+                                <td class="text-end">
+                                    <span class="badge bg-primary">{{ month.ticket_count }}</span>
+                                </td>
+                                <td class="text-end">
+                                    <strong>€{{ "%.2f"|format(month.total_spent) }}</strong>
+                                </td>
+                                <td class="text-end">
+                                    €{{ "%.2f"|format(month.total_spent / month.ticket_count) if month.ticket_count > 0 else 0 }}
+                                </td>
+                                <td class="text-end">
+                                    €{{ "%.2f"|format(month.total_spent / 30) }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th>Total</th>
+                                <th class="text-end">{{ monthly_totals | sum(attribute='ticket_count') }}</th>
+                                <th class="text-end">€{{ "%.2f"|format(monthly_totals | sum(attribute='total_spent')) }}</th>
+                                <th class="text-end">
+                                    €{{ "%.2f"|format(monthly_totals | sum(attribute='total_spent') / monthly_totals | sum(attribute='ticket_count')) if monthly_totals | sum(attribute='ticket_count') > 0 else 0 }}
+                                </th>
+                                <th class="text-end">
+                                    €{{ "%.2f"|format(monthly_totals | sum(attribute='total_spent') / 365) }}
+                                </th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                
+                <!-- Chart -->
+                <div class="mt-4">
+                    <canvas id="monthlyChart" width="400" height="200"></canvas>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">No data for {{ year }}</h4>
+                    <p class="text-muted">No tickets found for this year. Try fetching tickets or check a different year.</p>
+                    <a href="{{ url_for('fetch_emails') }}" class="btn btn-mercadona">
+                        <i class="fas fa-sync me-1"></i>Fetch Tickets
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+{% if monthly_totals %}
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-calendar fa-2x text-primary mb-2"></i>
+                <h5>{{ monthly_totals | length }}</h5>
+                <p class="text-muted mb-0">Months with Data</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-receipt fa-2x text-success mb-2"></i>
+                <h5>{{ monthly_totals | sum(attribute='ticket_count') }}</h5>
+                <p class="text-muted mb-0">Total Tickets</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-euro-sign fa-2x text-warning mb-2"></i>
+                <h5>€{{ "%.2f"|format(monthly_totals | sum(attribute='total_spent')) }}</h5>
+                <p class="text-muted mb-0">Total Spent</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-calculator fa-2x text-info mb-2"></i>
+                <h5>€{{ "%.2f"|format(monthly_totals | sum(attribute='total_spent') / monthly_totals | length) }}</h5>
+                <p class="text-muted mb-0">Monthly Average</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const monthlyData = {{ monthly_totals | tojson }};
+
+if (monthlyData.length > 0) {
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: monthlyData.map(month => month.month),
+            datasets: [{
+                label: 'Total Spent (€)',
+                data: monthlyData.map(month => month.total_spent),
+                backgroundColor: '#e74c3c',
+                borderColor: '#c0392b',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '€' + value.toFixed(2);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}
+

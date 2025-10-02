@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Mercadona Ticket Analyzer{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h1><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h1>
+            <a href="{{ url_for('fetch_emails') }}" class="btn btn-mercadona">
+                <i class="fas fa-sync me-1"></i>Fetch New Tickets
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <i class="fas fa-receipt fa-2x mb-2"></i>
+                <div class="stat-number">{{ stats.total_tickets }}</div>
+                <div>Total Tickets</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <i class="fas fa-euro-sign fa-2x mb-2"></i>
+                <div class="stat-number">€{{ "%.2f"|format(stats.total_spent) }}</div>
+                <div>Total Spent</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <i class="fas fa-calculator fa-2x mb-2"></i>
+                <div class="stat-number">€{{ "%.2f"|format(stats.avg_ticket_value) }}</div>
+                <div>Avg Ticket Value</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <i class="fas fa-calendar fa-2x mb-2"></i>
+                <div class="stat-number">{{ monthly_totals|length }}</div>
+                <div>Months Tracked</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line me-2"></i>Monthly Spending</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-star me-2"></i>Top Items</h5>
+            </div>
+            <div class="card-body">
+                {% if stats.top_items %}
+                    {% for item in stats.top_items %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-truncate" style="max-width: 150px;" title="{{ item.name }}">
+                            {{ item.name }}
+                        </span>
+                        <span class="badge bg-primary">{{ item.quantity }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No data available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-clock me-2"></i>Recent Tickets</h5>
+            </div>
+            <div class="card-body">
+                {% if monthly_totals %}
+                    {% for month in monthly_totals[-5:] %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>{{ month.month }}</span>
+                        <div>
+                            <span class="badge bg-success me-2">{{ month.ticket_count }} tickets</span>
+                            <span class="fw-bold">€{{ "%.2f"|format(month.total_spent) }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No tickets found. <a href="{{ url_for('fetch_emails') }}">Fetch tickets</a> to get started.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle me-2"></i>Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('fetch_emails') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-sync me-1"></i>Fetch New Tickets
+                    </a>
+                    <a href="{{ url_for('monthly_report') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-chart-bar me-1"></i>View Monthly Report
+                    </a>
+                    <a href="{{ url_for('items_report') }}" class="btn btn-outline-info">
+                        <i class="fas fa-list me-1"></i>View Items Summary
+                    </a>
+                    <a href="{{ url_for('setup') }}" class="btn btn-outline-warning">
+                        <i class="fas fa-cog me-1"></i>Setup Instructions
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Monthly spending chart
+const monthlyData = {{ monthly_totals | tojson }};
+const ctx = document.getElementById('monthlyChart').getContext('2d');
+
+if (monthlyData.length > 0) {
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: monthlyData.map(month => month.month),
+            datasets: [{
+                label: 'Total Spent (€)',
+                data: monthlyData.map(month => month.total_spent),
+                borderColor: '#e74c3c',
+                backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '€' + value.toFixed(2);
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+} else {
+    document.getElementById('monthlyChart').innerHTML = '<div class="text-center text-muted p-4">No data available. Fetch tickets to see your spending patterns.</div>';
+}
+</script>
+{% endblock %}
+

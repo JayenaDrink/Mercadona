@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}All Tickets - Mercadona Ticket Analyzer{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1><i class="fas fa-receipt me-2"></i>All Tickets</h1>
+        <p class="text-muted">View all your processed tickets</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list me-2"></i>Tickets List</h5>
+            </div>
+            <div class="card-body">
+                {% if tickets %}
+                <div class="table-responsive">
+                    <table class="table table-hover" id="ticketsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Date</th>
+                                <th>Ticket #</th>
+                                <th class="text-end">Amount</th>
+                                <th>Store</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ticket in tickets %}
+                            <tr>
+                                <td>
+                                    {% if ticket.ticket_date %}
+                                        {% if ticket.ticket_date is string %}
+                                            {{ ticket.ticket_date[:10] if ticket.ticket_date and ticket.ticket_date|length > 10 else ticket.ticket_date }}
+                                        {% else %}
+                                            {{ ticket.ticket_date.strftime('%Y-%m-%d') }}
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-muted">Unknown</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if ticket.ticket_number %}
+                                        <code>{{ ticket.ticket_number }}</code>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <strong>€{{ "%.2f"|format(ticket.total_amount) }}</strong>
+                                </td>
+                                <td>
+                                    {% if ticket.store_info.name %}
+                                        {{ ticket.store_info.name }}
+                                    {% else %}
+                                        <span class="text-muted">Mercadona</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <a href="/ticket_simple?ticket_id={{ ticket.id }}" 
+                                       target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">No tickets found</h4>
+                    <p class="text-muted">No tickets have been processed yet. Fetch tickets to get started.</p>
+                    <a href="{{ url_for('fetch_emails') }}" class="btn btn-mercadona">
+                        <i class="fas fa-sync me-1"></i>Fetch Tickets
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+{% if tickets %}
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-receipt fa-2x text-primary mb-2"></i>
+                <h5>{{ tickets | length }}</h5>
+                <p class="text-muted mb-0">Total Tickets</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-euro-sign fa-2x text-success mb-2"></i>
+                <h5>€{{ "%.2f"|format(tickets | sum(attribute='total_amount')) }}</h5>
+                <p class="text-muted mb-0">Total Spent</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-calculator fa-2x text-warning mb-2"></i>
+                <h5>€{{ "%.2f"|format(tickets | sum(attribute='total_amount') / tickets | length) if tickets | length > 0 else 0 }}</h5>
+                <p class="text-muted mb-0">Average Ticket</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-calendar fa-2x text-info mb-2"></i>
+                <h5>
+                    {% if tickets %}
+                        {{ tickets | length }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </h5>
+                <p class="text-muted mb-0">With Dates</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
+
+<script>
+$(document).ready(function() {
+    $('#ticketsTable').DataTable({
+        "order": [[ 0, "desc" ]], // Sort by date descending
+        "pageLength": 25,
+        "responsive": true,
+        "columnDefs": [
+            { "orderable": false, "targets": 4 } // Disable sorting on Actions column
+        ]
+    });
+});
+</script>
+{% endblock %}
+

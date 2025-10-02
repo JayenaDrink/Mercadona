@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Items Summary - Mercadona Ticket Analyzer{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1><i class="fas fa-list me-2"></i>Items Summary</h1>
+        <p class="text-muted">Track your purchases and price changes over time</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-shopping-basket me-2"></i>All Items</h5>
+            </div>
+            <div class="card-body">
+                {% if items %}
+                <div class="table-responsive">
+                    <table class="table table-hover" id="itemsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Item Name</th>
+                                <th class="text-end">Total Quantity</th>
+                                <th class="text-end">Total Spent</th>
+                                <th class="text-end">Purchase Count</th>
+                                <th class="text-end">Avg Price</th>
+                                <th class="text-end">Price Range</th>
+                                <th class="text-center">Price History</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.name }}</strong>
+                                </td>
+                                <td class="text-end">
+                                    <span class="badge bg-primary">{{ item.total_quantity }}</span>
+                                </td>
+                                <td class="text-end">
+                                    <strong>€{{ "%.2f"|format(item.total_spent) }}</strong>
+                                </td>
+                                <td class="text-end">
+                                    {{ item.purchase_count }}
+                                </td>
+                                <td class="text-end">
+                                    €{{ "%.2f"|format(item.avg_price) }}
+                                </td>
+                                <td class="text-end">
+                                    <small class="text-muted">
+                                        €{{ "%.2f"|format(item.min_price) }} - €{{ "%.2f"|format(item.max_price) }}
+                                    </small>
+                                </td>
+                                <td class="text-center">
+                                    {% if item.price_history|length > 1 %}
+                                    <a href="/price_history?item={{ item.name|urlencode }}&data={{ item.price_history | tojson | urlencode }}" 
+                                       target="_blank" class="btn btn-sm btn-outline-info">
+                                        <i class="fas fa-chart-line"></i>
+                                    </a>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-shopping-basket fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">No items found</h4>
+                    <p class="text-muted">No items have been processed yet. Fetch tickets to get started.</p>
+                    <a href="{{ url_for('fetch_emails') }}" class="btn btn-mercadona">
+                        <i class="fas fa-sync me-1"></i>Fetch Tickets
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+$(document).ready(function() {
+    $('#itemsTable').DataTable({
+        "order": [[ 2, "desc" ]], // Sort by total spent descending
+        "pageLength": 25,
+        "responsive": true
+    });
+});
+
+// Price history is now handled by a separate page
+</script>
+{% endblock %}
+
